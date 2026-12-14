@@ -60,9 +60,14 @@ class Projectile:
 
 
 class BoltWeapon:
-    def __init__(self, cooldown=settings.BOLT_COOLDOWN, attack_range=settings.BOLT_RANGE):
+    SPREAD_DEGREES = 12      # 多顆火球時，每顆之間張開的角度
+
+    def __init__(self, cooldown=settings.BOLT_COOLDOWN, attack_range=settings.BOLT_RANGE,
+                 damage=settings.BOLT_DAMAGE, count=1):
         self.cooldown = cooldown
         self.range = attack_range
+        self.damage = damage
+        self.count = count       # 每次射幾顆（升級「分燼」會增加）
         self.timer = 0.0   # 還要等幾秒才能再射；0 = 已就緒
 
     def update(self, dt: float, origin, enemies) -> list:
@@ -81,7 +86,12 @@ class BoltWeapon:
         if direction.length_squared() == 0:
             direction = pygame.Vector2(1, 0)   # 敵人剛好疊在身上：隨便挑個方向
         self.timer = self.cooldown
-        return [Projectile(origin, direction)]
+        # 多顆時呈扇形：例如 3 顆 → 偏 -12°、0°、+12°，中間那顆正對目標
+        shots = []
+        for i in range(self.count):
+            angle = (i - (self.count - 1) / 2) * self.SPREAD_DEGREES
+            shots.append(Projectile(origin, direction.rotate(angle), damage=self.damage))
+        return shots
 
 
 def resolve_hits(projectiles, enemies) -> int:

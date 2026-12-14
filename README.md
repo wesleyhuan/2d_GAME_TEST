@@ -7,7 +7,7 @@
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python main.py          # WASD / 方向鍵移動，Esc 離開
+python main.py          # WASD / 方向鍵移動，升級時按 1/2/3 或滑鼠點卡片，Esc 離開
 python -m pytest -v     # 跑測試
 ```
 
@@ -15,5 +15,5 @@ python -m pytest -v     # 跑測試
 - [x] 1. WASD 移動與跟隨鏡頭
 - [x] 2. 畫面外生成敵人並追玩家
 - [x] 3. 自動攻擊最近的敵人
-- [ ] 4. 經驗寶石與升級三選一
+- [x] 4. 經驗寶石與升級三選一
 - [ ] 5. 空間分格碰撞優化

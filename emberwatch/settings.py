@@ -52,3 +52,20 @@ BOLT_DAMAGE = 1
 BOLT_RADIUS = 5
 BOLT_LIFETIME = 1.2        # 沒打中的火球飛幾秒後消失
 COLOR_BOLT = (255, 210, 120)
+
+# 經驗寶石：餘燼結晶 Ember Shard
+GEM_VALUE = 1
+GEM_RADIUS = 5
+PICKUP_RANGE = 90.0        # 進入這個距離，寶石就會被燈火吸過來
+GEM_PULL_SPEED = 420.0     # 被吸過來的速度
+COLOR_GEM = (120, 220, 255)
+
+# 升級所需經驗：第 1 級要 5，之後每級多 5（5, 10, 15, ...）
+XP_BASE = 5
+XP_GROWTH = 5
+
+COLOR_XP_BAR = (120, 220, 255)
+COLOR_XP_BAR_BG = (40, 40, 60)
+COLOR_OVERLAY = (0, 0, 0, 160)
+COLOR_CARD = (44, 38, 66)
+COLOR_CARD_BORDER = (255, 190, 90)
