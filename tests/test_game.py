@@ -44,3 +44,16 @@ def test_enemies_appear_off_screen_and_close_in(pygame_ready):
     assert len(seen) >= 4
     for e, start in seen.items():
         assert e.pos.distance_to(game.player.pos) < start   # 都在靠近玩家
+
+
+def test_auto_attack_kills_enemies_without_any_key(pygame_ready):
+    import random
+    game = Game(pygame.Surface((settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT)),
+                rng=random.Random(7))
+    idle = make_keys()                         # 完全不按鍵
+    for _ in range(60 * 20):                   # 20 秒
+        game.step(1 / 60, idle)
+    assert game.kills > 0
+    assert all(e.alive for e in game.enemies)          # 死掉的都被清掉了
+    assert all(p.alive for p in game.projectiles)      # 用掉的火球也是
+    assert len(game.projectiles) < 10                  # 不會無限累積

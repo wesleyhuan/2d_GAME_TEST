@@ -40,3 +40,15 @@ SPAWN_INTERVAL_START = 1.0  # 開局時每幾秒生一隻
 SPAWN_INTERVAL_MIN = 0.2    # 最快每幾秒生一隻
 SPAWN_RAMP_SECONDS = 120.0  # 花幾秒從「開局速度」加快到「最快速度」
 MAX_ENEMIES = 300           # 同時存在的上限（第 5 步優化後可以調高）
+ENEMY_HP = 3
+COLOR_ENEMY_HIT = (230, 220, 255)   # 被打中時閃一下的顏色
+ENEMY_HIT_FLASH = 0.08              # 閃幾秒
+
+# 武器：燼火彈 Ember Bolt —— 燈籠自動射出的小火球
+BOLT_COOLDOWN = 0.5        # 每幾秒射一發
+BOLT_RANGE = 380.0         # 只打這個距離內的敵人（大約是畫面高度的 70%）
+BOLT_SPEED = 520.0
+BOLT_DAMAGE = 1
+BOLT_RADIUS = 5
+BOLT_LIFETIME = 1.2        # 沒打中的火球飛幾秒後消失
+COLOR_BOLT = (255, 210, 120)

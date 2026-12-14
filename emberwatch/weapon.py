@@ -1,0 +1,104 @@
+"""自動武器：燼火彈 Ember Bolt。
+
+不用按鍵：武器冷卻好了，就自己找「射程內最近的敵人」射一發。
+分成三個小零件，每個都能單獨測試：
+    find_nearest  —— 找目標
+    Projectile    —— 飛行中的火球
+    BoltWeapon    —— 冷卻計時 + 決定什麼時候開火
+"""
+import pygame
+
+from . import settings
+
+
+def find_nearest(origin, enemies, max_range: float | None = None):
+    """回傳離 origin 最近、還活著的敵人；射程內沒有就回傳 None。
+
+    比距離時用「距離的平方」：省掉開根號，結果的大小順序一樣。
+    這是一個一個檢查的 O(n) 寫法，第 5 步會用空間分格加速。
+    """
+    origin = pygame.Vector2(origin)
+    best = None
+    best_d2 = float("inf") if max_range is None else max_range * max_range
+    for enemy in enemies:
+        if not enemy.alive:
+            continue
+        d2 = origin.distance_squared_to(enemy.pos)
+        if d2 <= best_d2:
+            best, best_d2 = enemy, d2
+    return best
+
+
+class Projectile:
+    def __init__(self, pos, direction, speed=settings.BOLT_SPEED,
+                 damage=settings.BOLT_DAMAGE, radius=settings.BOLT_RADIUS,
+                 lifetime=settings.BOLT_LIFETIME):
+        self.pos = pygame.Vector2(pos)
+        # 射出時就決定方向，之後直線飛（不會轉彎追蹤），玩家要靠走位幫它瞄準
+        self.velocity = pygame.Vector2(direction).normalize() * speed
+        self.damage = damage
+        self.radius = radius
+        self.lifetime = lifetime
+        self.alive = True
+
+    def update(self, dt: float) -> None:
+        self.pos += self.velocity * dt
+        self.lifetime -= dt
+        if self.lifetime <= 0:
+            self.alive = False
+
+    def hits(self, enemy) -> bool:
+        """兩個圓重疊 ⇔ 圓心距離 < 半徑相加（一樣用平方比較）。"""
+        reach = self.radius + enemy.radius
+        return self.pos.distance_squared_to(enemy.pos) < reach * reach
+
+    def draw(self, surface, camera) -> None:
+        c = camera.world_to_screen(self.pos)
+        tail = camera.world_to_screen(self.pos - self.velocity * 0.03)
+        pygame.draw.line(surface, settings.COLOR_GLOW, tail, c, self.radius)
+        pygame.draw.circle(surface, settings.COLOR_BOLT, (round(c.x), round(c.y)), self.radius)
+
+
+class BoltWeapon:
+    def __init__(self, cooldown=settings.BOLT_COOLDOWN, attack_range=settings.BOLT_RANGE):
+        self.cooldown = cooldown
+        self.range = attack_range
+        self.timer = 0.0   # 還要等幾秒才能再射；0 = 已就緒
+
+    def update(self, dt: float, origin, enemies) -> list:
+        """回傳這一幀射出的火球（沒射就是空 list）。
+
+        和生成器不同，這裡冷卻到 0 就停住等目標：
+        身邊沒敵人時不會「存」好幾發，敵人一進射程就立刻射一發。
+        """
+        self.timer = max(self.timer - dt, 0.0)
+        if self.timer > 0:
+            return []
+        target = find_nearest(origin, enemies, self.range)
+        if target is None:
+            return []
+        direction = target.pos - pygame.Vector2(origin)
+        if direction.length_squared() == 0:
+            direction = pygame.Vector2(1, 0)   # 敵人剛好疊在身上：隨便挑個方向
+        self.timer = self.cooldown
+        return [Projectile(origin, direction)]
+
+
+def resolve_hits(projectiles, enemies) -> int:
+    """處理火球打敵人，回傳這一幀打死幾隻。
+
+    雙層迴圈 = 火球數 × 敵人數 次檢查。敵人一多就會變慢，
+    這正是第 5 步「空間分格」要解決的問題。
+    """
+    kills = 0
+    for proj in projectiles:
+        if not proj.alive:
+            continue
+        for enemy in enemies:
+            if enemy.alive and proj.hits(enemy):
+                enemy.take_damage(proj.damage)
+                proj.alive = False          # 一發只打一隻
+                if not enemy.alive:
+                    kills += 1
+                break
+    return kills

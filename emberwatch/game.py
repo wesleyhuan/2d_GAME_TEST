@@ -6,6 +6,7 @@ from .camera import Camera
 from .controls import move_direction
 from .player import Player
 from .spawner import Spawner
+from .weapon import BoltWeapon, resolve_hits
 
 
 class Game:
@@ -26,6 +27,10 @@ class Game:
         self.enemies = []
         self.spawner = Spawner((w, h), rng=rng)
 
+        self.weapon = BoltWeapon()
+        self.projectiles = []
+        self.kills = 0
+
     # ---- 1. 輸入 ----
     def handle_events(self) -> None:
         for event in pygame.event.get():
@@ -42,6 +47,15 @@ class Game:
         self.spawner.update(dt, self.camera.view_center, self.enemies)
         for enemy in self.enemies:
             enemy.update(dt, self.player.pos)
+
+        # 自動攻擊：開火 → 火球飛行 → 判定命中 → 清掉死掉的東西
+        self.projectiles += self.weapon.update(dt, self.player.pos, self.enemies)
+        for proj in self.projectiles:
+            proj.update(dt)
+        self.kills += resolve_hits(self.projectiles, self.enemies)
+        # 用 list comprehension 重建 list，比在迴圈中邊跑邊刪安全
+        self.enemies = [e for e in self.enemies if e.alive]
+        self.projectiles = [p for p in self.projectiles if p.alive]
 
     # ---- 3. 繪製 ----
     def draw_ground(self) -> None:
@@ -67,8 +81,10 @@ class Game:
         for enemy in self.enemies:
             enemy.draw(self.screen, self.camera, self.player.pos)
         self.player.draw(self.screen, self.camera)
+        for proj in self.projectiles:
+            proj.draw(self.screen, self.camera)
         info = (f"pos ({self.player.pos.x:7.1f}, {self.player.pos.y:7.1f})   "
-                f"enemies {len(self.enemies):3d}   "
+                f"enemies {len(self.enemies):3d}   kills {self.kills:4d}   "
                 f"FPS {self.clock.get_fps():4.0f}   WASD / arrows to move, Esc to quit")
         self.screen.blit(self.font.render(info, True, settings.COLOR_TEXT), (10, 10))
 
