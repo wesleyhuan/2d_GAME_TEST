@@ -5,10 +5,11 @@ from . import settings
 from .camera import Camera
 from .controls import move_direction
 from .player import Player
+from .spawner import Spawner
 
 
 class Game:
-    def __init__(self, screen: pygame.Surface | None = None):
+    def __init__(self, screen: pygame.Surface | None = None, rng=None):
         if screen is None:
             screen = pygame.display.set_mode((settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT))
             pygame.display.set_caption(settings.TITLE)
@@ -22,6 +23,9 @@ class Game:
         self.camera = Camera(w, h, settings.CAMERA_FOLLOW_SHARPNESS)
         self.camera.snap_to(self.player.pos)
 
+        self.enemies = []
+        self.spawner = Spawner((w, h), rng=rng)
+
     # ---- 1. 輸入 ----
     def handle_events(self) -> None:
         for event in pygame.event.get():
@@ -34,6 +38,10 @@ class Game:
     def update(self, dt: float, keys) -> None:
         self.player.update(dt, move_direction(keys))
         self.camera.update(dt, self.player.pos)
+        # 以「鏡頭看到的中心」為準生成，才能保證生在畫面外
+        self.spawner.update(dt, self.camera.view_center, self.enemies)
+        for enemy in self.enemies:
+            enemy.update(dt, self.player.pos)
 
     # ---- 3. 繪製 ----
     def draw_ground(self) -> None:
@@ -56,8 +64,11 @@ class Game:
     def draw(self) -> None:
         self.screen.fill(settings.COLOR_BG)
         self.draw_ground()
+        for enemy in self.enemies:
+            enemy.draw(self.screen, self.camera, self.player.pos)
         self.player.draw(self.screen, self.camera)
         info = (f"pos ({self.player.pos.x:7.1f}, {self.player.pos.y:7.1f})   "
+                f"enemies {len(self.enemies):3d}   "
                 f"FPS {self.clock.get_fps():4.0f}   WASD / arrows to move, Esc to quit")
         self.screen.blit(self.font.render(info, True, settings.COLOR_TEXT), (10, 10))
 

@@ -27,3 +27,16 @@ COLOR_CLOAK = (60, 80, 140)
 COLOR_LANTERN = (255, 190, 90)
 COLOR_GLOW = (255, 170, 60)
 COLOR_TEXT = (220, 210, 190)
+
+# 敵人（灰燼影 Ashling：從黑暗中爬出、被燈火吸引的小影子）
+ENEMY_SPEED = 90.0          # 比玩家慢，玩家才逃得掉
+ENEMY_RADIUS = 12
+COLOR_ENEMY = (90, 60, 110)
+COLOR_ENEMY_EYES = (255, 120, 80)
+
+# 生成器
+SPAWN_MARGIN = 60           # 生成點離畫面邊緣再往外多遠（像素）
+SPAWN_INTERVAL_START = 1.0  # 開局時每幾秒生一隻
+SPAWN_INTERVAL_MIN = 0.2    # 最快每幾秒生一隻
+SPAWN_RAMP_SECONDS = 120.0  # 花幾秒從「開局速度」加快到「最快速度」
+MAX_ENEMIES = 300           # 同時存在的上限（第 5 步優化後可以調高）

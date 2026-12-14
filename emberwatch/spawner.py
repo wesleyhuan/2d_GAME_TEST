@@ -1,0 +1,70 @@
+"""敵人生成器：決定「什麼時候」和「在哪裡」生出新敵人。
+
+在哪裡：畫面外的一圈。
+    畫面中心到四個角的距離 = 半條對角線。
+    在「半條對角線 + margin」為半徑的圓上取點，這個點一定在畫面外，
+    而且離畫面邊緣不會太遠，敵人很快就會走進來。
+
+什麼時候：用「計時累加器」。
+    每幀把 dt 加進 timer，timer 超過間隔就生一隻並扣掉一個間隔。
+    用 while 而不是 if：如果某幀 dt 很大，一次可能要補生好幾隻。
+"""
+import math
+import random
+
+import pygame
+
+from . import settings
+from .enemy import Enemy
+
+
+def spawn_radius(screen_size, margin: float) -> float:
+    w, h = screen_size
+    return math.hypot(w, h) / 2 + margin
+
+
+def random_offscreen_position(view_center, screen_size, margin: float,
+                              rng: random.Random) -> pygame.Vector2:
+    angle = rng.uniform(0, math.tau)  # tau = 2π，一整圈
+    r = spawn_radius(screen_size, margin)
+    return pygame.Vector2(view_center) + pygame.Vector2(math.cos(angle), math.sin(angle)) * r
+
+
+class Spawner:
+    def __init__(self, screen_size, rng: random.Random | None = None,
+                 margin: float = settings.SPAWN_MARGIN,
+                 interval_start: float = settings.SPAWN_INTERVAL_START,
+                 interval_min: float = settings.SPAWN_INTERVAL_MIN,
+                 ramp_seconds: float = settings.SPAWN_RAMP_SECONDS,
+                 max_enemies: int = settings.MAX_ENEMIES):
+        self.screen_size = screen_size
+        # 可以傳入固定種子的 Random，測試結果才會每次一樣
+        self.rng = rng or random.Random()
+        self.margin = margin
+        self.interval_start = interval_start
+        self.interval_min = interval_min
+        self.ramp_seconds = ramp_seconds
+        self.max_enemies = max_enemies
+        self.elapsed = 0.0
+        self.timer = 0.0
+
+    def current_interval(self) -> float:
+        """隨時間線性變快：從 interval_start 慢慢降到 interval_min。"""
+        progress = min(self.elapsed / self.ramp_seconds, 1.0) if self.ramp_seconds > 0 else 1.0
+        return self.interval_start + (self.interval_min - self.interval_start) * progress
+
+    def update(self, dt: float, view_center, enemies: list) -> list:
+        """更新計時；需要時把新敵人加進 enemies，並回傳這一幀新生的敵人。"""
+        self.elapsed += dt
+        self.timer += dt
+        spawned = []
+        interval = self.current_interval()
+        while self.timer >= interval:
+            self.timer -= interval
+            if len(enemies) >= self.max_enemies:
+                continue  # 已達上限：這次不生，但時間照樣扣掉
+            pos = random_offscreen_position(view_center, self.screen_size, self.margin, self.rng)
+            enemy = Enemy(pos.x, pos.y)
+            enemies.append(enemy)
+            spawned.append(enemy)
+        return spawned

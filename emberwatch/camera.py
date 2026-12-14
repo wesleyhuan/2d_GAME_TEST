@@ -34,6 +34,11 @@ class Camera:
         t = 1.0 - math.exp(-self.sharpness * dt)
         self.offset += (goal - self.offset) * t
 
+    @property
+    def view_center(self) -> pygame.Vector2:
+        """畫面正中央對應的世界座標（平滑鏡頭時會稍微落後玩家）。"""
+        return self.offset + self.half_size
+
     def world_to_screen(self, world_pos) -> pygame.Vector2:
         return pygame.Vector2(world_pos) - self.offset
 
