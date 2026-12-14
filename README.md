@@ -1,0 +1,19 @@
+# 燼燈守夜 Emberwatch
+
+原創的倖存者類動作遊戲（Python + pygame-ce），一步一步從零開始做。
+
+## 執行
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python main.py          # WASD / 方向鍵移動，Esc 離開
+python -m pytest -v     # 跑測試
+```
+
+## 進度
+- [x] 1. WASD 移動與跟隨鏡頭
+- [ ] 2. 畫面外生成敵人並追玩家
+- [ ] 3. 自動攻擊最近的敵人
+- [ ] 4. 經驗寶石與升級三選一
+- [ ] 5. 空間分格碰撞優化
