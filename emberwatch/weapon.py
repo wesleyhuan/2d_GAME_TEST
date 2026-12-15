@@ -15,7 +15,8 @@ def find_nearest(origin, enemies, max_range: float | None = None):
     """回傳離 origin 最近、還活著的敵人；射程內沒有就回傳 None。
 
     比距離時用「距離的平方」：省掉開根號，結果的大小順序一樣。
-    這是一個一個檢查的 O(n) 寫法，第 5 步會用空間分格加速。
+    這是一個一個檢查的 O(n) 寫法；遊戲裡改用 SpatialGrid.nearest，
+    這個版本留著當「標準答案」，測試會拿兩者互相比對。
     """
     origin = pygame.Vector2(origin)
     best = None
@@ -70,7 +71,7 @@ class BoltWeapon:
         self.count = count       # 每次射幾顆（升級「分燼」會增加）
         self.timer = 0.0   # 還要等幾秒才能再射；0 = 已就緒
 
-    def update(self, dt: float, origin, enemies) -> list:
+    def update(self, dt: float, origin, enemies, grid=None) -> list:
         """回傳這一幀射出的火球（沒射就是空 list）。
 
         和生成器不同，這裡冷卻到 0 就停住等目標：
@@ -79,7 +80,10 @@ class BoltWeapon:
         self.timer = max(self.timer - dt, 0.0)
         if self.timer > 0:
             return []
-        target = find_nearest(origin, enemies, self.range)
+        if grid is not None:
+            target = grid.nearest(origin, self.range, predicate=lambda e: e.alive)
+        else:
+            target = find_nearest(origin, enemies, self.range)
         if target is None:
             return []
         direction = target.pos - pygame.Vector2(origin)
@@ -94,17 +98,22 @@ class BoltWeapon:
         return shots
 
 
-def resolve_hits(projectiles, enemies) -> int:
+def resolve_hits(projectiles, enemies, grid=None) -> int:
     """處理火球打敵人，回傳這一幀打死幾隻。
 
-    雙層迴圈 = 火球數 × 敵人數 次檢查。敵人一多就會變慢，
-    這正是第 5 步「空間分格」要解決的問題。
+    沒給 grid：雙層迴圈，火球數 × 敵人數 次檢查。
+    有給 grid：每顆火球只看附近格子裡的敵人。
     """
     kills = 0
     for proj in projectiles:
         if not proj.alive:
             continue
-        for enemy in enemies:
+        if grid is not None:
+            # 最大的敵人半徑 + 火球半徑 就是可能碰到的最遠距離
+            candidates = grid.query_radius(proj.pos, proj.radius + settings.ENEMY_RADIUS)
+        else:
+            candidates = enemies
+        for enemy in candidates:
             if enemy.alive and proj.hits(enemy):
                 enemy.take_damage(proj.damage)
                 proj.alive = False          # 一發只打一隻

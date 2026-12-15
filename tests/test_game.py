@@ -57,3 +57,27 @@ def test_auto_attack_kills_enemies_without_any_key(pygame_ready):
     assert all(e.alive for e in game.enemies)          # 死掉的都被清掉了
     assert all(p.alive for p in game.projectiles)      # 用掉的火球也是
     assert len(game.projectiles) < 10                  # 不會無限累積
+
+
+def test_crowd_does_not_collapse_into_one_blob(pygame_ready):
+    """第 2 步的已知問題：敵人走到玩家身上會疊成一顆。第 5 步後應該圍成一圈。"""
+    import random
+    from emberwatch.enemy import Enemy
+    game = Game(pygame.Surface((settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT)),
+                rng=random.Random(1))
+    game.spawner.max_enemies = 0
+    game.weapon.cooldown = 1e9                       # 不開火，只看推擠
+    game.weapon.timer = 1e9
+    rng = random.Random(2)
+    for _ in range(40):
+        game.enemies.append(Enemy(rng.uniform(-300, 300), rng.uniform(-300, 300)))
+    for _ in range(60 * 6):
+        game.step(1 / 60, make_keys())
+    # 每隻敵人離「最近的同伴」多遠。沒有推開時全部是 0（疊成一顆）。
+    gaps = sorted(min(a.pos.distance_to(b.pos) for b in game.enemies if b is not a)
+                  for a in game.enemies)
+    r = settings.ENEMY_RADIUS
+    # 敵人一直往玩家擠，所以會稍微重疊，但不會疊到剩不到半隻身體
+    assert gaps[0] > r * 0.75
+    # 大多數敵人之間要有明顯的間距
+    assert gaps[len(gaps) // 2] > r * 1.25

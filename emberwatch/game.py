@@ -15,6 +15,8 @@ from .fonts import Fonts
 from .gems import Gem
 from .player import Player
 from .progression import Experience
+from .separation import separate
+from .spatial_grid import SpatialGrid
 from .spawner import Spawner
 from .upgrades import roll_choices
 from .weapon import BoltWeapon, resolve_hits
@@ -40,6 +42,7 @@ class Game:
         self.camera.snap_to(self.player.pos)
 
         self.enemies = []
+        self.grid = SpatialGrid(settings.GRID_CELL_SIZE)
         self.spawner = Spawner((w, h), rng=self.rng)
 
         self.weapon = BoltWeapon()
@@ -101,11 +104,16 @@ class Game:
         for enemy in self.enemies:
             enemy.update(dt, self.player.pos)
 
-        # 自動攻擊：開火 → 火球飛行 → 判定命中
-        self.projectiles += self.weapon.update(dt, self.player.pos, self.enemies)
+        # 空間分格：每幀依敵人新位置重建 → 推開重疊的 → 再重建一次（位置剛被推動過）
+        self.grid.rebuild(self.enemies)
+        separate(self.enemies, self.grid)
+        self.grid.rebuild(self.enemies)
+
+        # 自動攻擊：開火 → 火球飛行 → 判定命中（都只查附近的格子）
+        self.projectiles += self.weapon.update(dt, self.player.pos, self.enemies, self.grid)
         for proj in self.projectiles:
             proj.update(dt)
-        self.kills += resolve_hits(self.projectiles, self.enemies)
+        self.kills += resolve_hits(self.projectiles, self.enemies, self.grid)
 
         # 死掉的敵人留下寶石
         for enemy in self.enemies:

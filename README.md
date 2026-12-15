@@ -9,6 +9,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python main.py          # WASD / 方向鍵移動，升級時按 1/2/3 或滑鼠點卡片，Esc 離開
 python -m pytest -v     # 跑測試
+python tools/benchmark.py   # 比較「逐一比對」和「空間分格」的速度
 ```
 
 ## 進度
@@ -16,4 +17,4 @@ python -m pytest -v     # 跑測試
 - [x] 2. 畫面外生成敵人並追玩家
 - [x] 3. 自動攻擊最近的敵人
 - [x] 4. 經驗寶石與升級三選一
-- [ ] 5. 空間分格碰撞優化
+- [x] 5. 空間分格碰撞優化
