@@ -16,6 +16,7 @@ import pygame
 
 from . import settings
 from .enemy import Enemy
+from .enemy_types import ENEMY_TYPES
 
 
 def spawn_radius(screen_size, margin: float) -> float:
@@ -53,6 +54,19 @@ class Spawner:
         progress = min(self.elapsed / self.ramp_seconds, 1.0) if self.ramp_seconds > 0 else 1.0
         return self.interval_start + (self.interval_min - self.interval_start) * progress
 
+    def available_types(self) -> list:
+        """目前已經解鎖（到了出場時間）的敵人種類。"""
+        return [t for t in ENEMY_TYPES if self.elapsed >= t.unlock_time]
+
+    def choose_type(self):
+        """依權重隨機挑一種。例如權重 10 和 2：前者出現機率是 10/12。"""
+        types = self.available_types()
+        return self.rng.choices(types, weights=[t.weight for t in types])[0]
+
+    def hp_scale(self) -> float:
+        """每過 HP_SCALE_SECONDS 秒，新敵人的血量多 100%（線性成長）。"""
+        return 1.0 + self.elapsed / settings.HP_SCALE_SECONDS
+
     def update(self, dt: float, view_center, enemies: list) -> list:
         """更新計時；需要時把新敵人加進 enemies，並回傳這一幀新生的敵人。"""
         self.elapsed += dt
@@ -64,7 +78,7 @@ class Spawner:
             if len(enemies) >= self.max_enemies:
                 continue  # 已達上限：這次不生，但時間照樣扣掉
             pos = random_offscreen_position(view_center, self.screen_size, self.margin, self.rng)
-            enemy = Enemy(pos.x, pos.y)
+            enemy = Enemy(pos.x, pos.y, kind=self.choose_type(), hp_scale=self.hp_scale())
             enemies.append(enemy)
             spawned.append(enemy)
         return spawned

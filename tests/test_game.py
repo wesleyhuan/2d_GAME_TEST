@@ -68,6 +68,7 @@ def test_crowd_does_not_collapse_into_one_blob(pygame_ready):
     game.spawner.max_enemies = 0
     game.weapon.cooldown = 1e9                       # 不開火，只看推擠
     game.weapon.timer = 1e9
+    game.player.max_hp = game.player.hp = 10**9      # 這個測試只看推擠，玩家不能死
     rng = random.Random(2)
     for _ in range(40):
         game.enemies.append(Enemy(rng.uniform(-300, 300), rng.uniform(-300, 300)))

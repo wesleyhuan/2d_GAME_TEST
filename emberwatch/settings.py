@@ -39,6 +39,7 @@ SPAWN_MARGIN = 60           # 生成點離畫面邊緣再往外多遠（像素�
 SPAWN_INTERVAL_START = 1.0  # 開局時每幾秒生一隻
 SPAWN_INTERVAL_MIN = 0.2    # 最快每幾秒生一隻
 SPAWN_RAMP_SECONDS = 120.0  # 花幾秒從「開局速度」加快到「最快速度」
+HP_SCALE_SECONDS = 180.0    # 每過幾秒，新生敵人的血量多一倍（例如 3 分鐘時是 2 倍）
 MAX_ENEMIES = 1000          # 同時存在的上限（第 5 步加了空間分格，撐得住更多）
 ENEMY_HP = 3
 COLOR_ENEMY_HIT = (230, 220, 255)   # 被打中時閃一下的顏色
@@ -72,9 +73,33 @@ COLOR_CARD_BORDER = (255, 190, 90)
 
 # 空間分格：每格邊長（像素）。
 # 太大 → 每格塞太多敵人，又變回一個一個比；太小 → 一次查詢要翻很多格。
-# 推擠只看相鄰格子，所以不能小於「兩隻敵人碰到的距離」= 2 × ENEMY_RADIUS = 24。
-# 實測 1000 隻敵人時整幀時間：24 → 7.0 ms、32 → 8.5 ms、64 → 14.8 ms。
-# 取 32：幾乎一樣快，又保留空間給之後體型稍大的敵人。
-GRID_CELL_SIZE = 32
+# 推擠只看相鄰格子，所以不能小於「兩隻敵人碰到的最遠距離」。
+# 最大的敵人「岩殼」半徑 20 → 兩隻岩殼碰到的距離是 40，所以取 40。
+# （第 5 步只有一種半徑 12 的敵人時用 32；實測 1000 隻時 32 → 8.5 ms、48 → 10.9 ms。）
+GRID_CELL_SIZE = 40
 # 敵人互相推開的力道（0~1）：1 = 一幀就完全分開，小一點看起來比較柔和
 SEPARATION_STRENGTH = 0.5
+
+# 玩家生命
+PLAYER_MAX_HP = 100
+PLAYER_INVULN_TIME = 0.6   # 被打到後無敵幾秒（不然被一群包圍會瞬間死掉）
+COLOR_HP = (220, 70, 70)
+COLOR_HP_BG = (60, 30, 35)
+COLOR_HURT = (255, 90, 90)
+
+# 第二武器：守燈螢 Wardfly —— 繞著玩家飛的螢火蟲，碰到敵人就灼燒
+ORBIT_RADIUS = 72.0        # 繞多大圈
+ORBIT_SPEED = 3.2          # 角速度（弧度/秒）：約 2 秒繞一圈
+ORBIT_ORB_RADIUS = 7
+ORBIT_DAMAGE = 1
+ORBIT_HIT_COOLDOWN = 0.4   # 同一隻敵人被螢火蟲打到後，隔幾秒才能再被打
+COLOR_ORB = (200, 255, 150)
+
+# 大顆寶石（岩殼掉的）
+COLOR_GEM_BIG = (255, 200, 110)
+
+# 分數：每存活 1 秒得幾分（打倒敵人的分數寫在 enemy_types.py）
+SCORE_PER_SECOND = 1
+
+# 音效
+MASTER_VOLUME = 0.35

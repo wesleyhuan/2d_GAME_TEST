@@ -12,7 +12,8 @@ class Gem:
     def __init__(self, pos, value: int = settings.GEM_VALUE):
         self.pos = pygame.Vector2(pos)
         self.value = value
-        self.radius = settings.GEM_RADIUS
+        # 經驗值越高的寶石越大顆
+        self.radius = settings.GEM_RADIUS + (3 if value >= 5 else 0)
         self.pulled = False      # 一旦被吸住就不會掉下來，就算玩家又跑遠
         self.collected = False
 
@@ -40,4 +41,5 @@ class Gem:
         r = self.radius
         # 菱形：上、右、下、左四個點
         points = [(c.x, c.y - r - 2), (c.x + r, c.y), (c.x, c.y + r + 2), (c.x - r, c.y)]
-        pygame.draw.polygon(surface, settings.COLOR_GEM, points)
+        color = settings.COLOR_GEM_BIG if self.value >= 5 else settings.COLOR_GEM
+        pygame.draw.polygon(surface, color, points)

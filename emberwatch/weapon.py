@@ -9,6 +9,7 @@
 import pygame
 
 from . import settings
+from .enemy_types import MAX_ENEMY_RADIUS
 
 
 def find_nearest(origin, enemies, max_range: float | None = None):
@@ -110,7 +111,7 @@ def resolve_hits(projectiles, enemies, grid=None) -> int:
             continue
         if grid is not None:
             # 最大的敵人半徑 + 火球半徑 就是可能碰到的最遠距離
-            candidates = grid.query_radius(proj.pos, proj.radius + settings.ENEMY_RADIUS)
+            candidates = grid.query_radius(proj.pos, proj.radius + MAX_ENEMY_RADIUS)
         else:
             candidates = enemies
         for enemy in candidates:

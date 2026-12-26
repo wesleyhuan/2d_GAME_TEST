@@ -43,6 +43,15 @@ def _magnet(game):
     game.pickup_range *= 1.30
 
 
+def _wardfly(game):
+    game.orbit.level += 1      # 第 1 次拿：取得守燈螢（2 隻）；之後每次多 1 隻
+
+
+def _hearth(game):
+    game.player.max_hp += 20
+    game.player.heal(30)
+
+
 UPGRADES = [
     Upgrade("rapid", "疾火", "Rapid Flame", "射擊間隔 -15%", "Fire 15% faster", _faster),
     Upgrade("core", "熾芯", "Searing Core", "火球傷害 +1", "Bolt damage +1", _damage),
@@ -50,6 +59,8 @@ UPGRADES = [
     Upgrade("reach", "遠焰", "Far Flame", "射程 +15%", "Range +15%", _range),
     Upgrade("steps", "輕靴", "Light Steps", "移動速度 +10%", "Move speed +10%", _speed),
     Upgrade("pull", "引燼", "Ember Pull", "拾取範圍 +30%", "Pickup range +30%", _magnet),
+    Upgrade("wardfly", "守燈螢", "Wardflies", "螢火蟲繞身灼敵 +1", "+1 orbiting firefly", _wardfly),
+    Upgrade("hearth", "暖燈", "Hearth", "生命上限 +20，回復 30", "Max HP +20, heal 30", _hearth),
 ]
 
 

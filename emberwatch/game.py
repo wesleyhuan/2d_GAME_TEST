@@ -1,18 +1,23 @@
 """遊戲主迴圈：處理輸入 → 更新 → 繪製，一直重複。
 
-第 4 步多了一個「狀態」：
-    playing  —— 正常遊玩
-    升級選擇 —— self.choices 不是空的時候，世界暫停，等玩家三選一
+遊戲有三種狀態：
+    遊玩中     —— 正常更新世界
+    選升級中   —— self.choices 不是空的：世界暫停，等玩家三選一
+    遊戲結束   —— self.game_over 為 True：世界暫停，顯示成績，可以按 R 重來
 """
 import random
 
 import pygame
 
-from . import settings
+from . import settings, ui
+from .audio import Audio
 from .camera import Camera
 from .controls import move_direction
+from .enemy_types import MAX_ENEMY_RADIUS
 from .fonts import Fonts
 from .gems import Gem
+from .highscore import load_best, save_best
+from .orbit import OrbitWeapon
 from .player import Player
 from .progression import Experience
 from .separation import separate
@@ -23,10 +28,12 @@ from .weapon import BoltWeapon, resolve_hits
 
 CHOICE_KEYS = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
                pygame.K_KP1: 0, pygame.K_KP2: 1, pygame.K_KP3: 2}
+RESTART_KEYS = (pygame.K_r, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
 class Game:
-    def __init__(self, screen: pygame.Surface | None = None, rng=None):
+    def __init__(self, screen: pygame.Surface | None = None, rng=None,
+                 audio: Audio | None = None, save_path: str | None = None):
         if screen is None:
             screen = pygame.display.set_mode((settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT))
             pygame.display.set_caption(settings.TITLE)
@@ -35,7 +42,14 @@ class Game:
         self.fonts = Fonts()
         self.running = True
         self.rng = rng or random.Random()
+        # 測試時不傳 audio → 靜音；main.py 會傳入真的 Audio()
+        self.audio = audio or Audio(enabled=False)
+        self.save_path = save_path
+        self.best_score = load_best(save_path)
+        self.reset()
 
+    def reset(self) -> None:
+        """把「這一局」的所有狀態歸零。開局和按 R 重來都呼叫這個。"""
         self.player = Player(0, 0)
         w, h = self.screen.get_size()
         self.camera = Camera(w, h, settings.CAMERA_FOLLOW_SHARPNESS)
@@ -46,8 +60,8 @@ class Game:
         self.spawner = Spawner((w, h), rng=self.rng)
 
         self.weapon = BoltWeapon()
+        self.orbit = OrbitWeapon()
         self.projectiles = []
-        self.kills = 0
 
         self.gems = []
         self.pickup_range = settings.PICKUP_RANGE
@@ -56,9 +70,25 @@ class Game:
         self.choices = []             # 目前畫面上的三張卡；空 list = 沒在選
         self.upgrade_levels = {}      # {升級 key: 拿了幾次}
 
+        self.elapsed = 0.0            # 這一局存活了幾秒
+        self.kills = 0
+        self.kill_score = 0           # 打倒敵人得到的分數
+        self.game_over = False
+        self.new_record = False
+        self._sounds = set()          # 這一幀要播的音效（同一種一幀只播一次）
+
+    # ---- 分數 ----
+    @property
+    def score(self) -> int:
+        return self.kill_score + int(self.elapsed) * settings.SCORE_PER_SECOND
+
     @property
     def choosing(self) -> bool:
         return bool(self.choices)
+
+    @property
+    def paused(self) -> bool:
+        return self.choosing or self.game_over
 
     # ---- 1. 輸入 ----
     def handle_events(self) -> None:
@@ -68,6 +98,10 @@ class Game:
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
+                elif event.key == pygame.K_m:
+                    self.audio.toggle_mute()
+                elif self.game_over and event.key in RESTART_KEYS:
+                    self.reset()
                 elif self.choosing and event.key in CHOICE_KEYS:
                     self.choose(CHOICE_KEYS[event.key])
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.choosing:
@@ -76,6 +110,9 @@ class Game:
                         self.choose(i)
 
     # ---- 升級 ----
+    def card_rects(self) -> list:
+        return ui.card_rects(self)
+
     def open_next_choice(self) -> None:
         if self.pending_levelups > 0 and not self.choosing:
             self.choices = roll_choices(self.upgrade_levels, self.rng)
@@ -93,9 +130,13 @@ class Game:
         self.open_next_choice()               # 連升多級：馬上跳下一組
 
     # ---- 2. 更新 ----
+    def sound(self, name: str) -> None:
+        self._sounds.add(name)
+
     def update(self, dt: float, keys) -> None:
-        if self.choosing:
-            return                            # 選升級時整個世界暫停
+        if self.paused:
+            return                            # 選升級或遊戲結束時，整個世界暫停
+        self.elapsed += dt
 
         self.player.update(dt, move_direction(keys))
         self.camera.update(dt, self.player.pos)
@@ -109,29 +150,71 @@ class Game:
         separate(self.enemies, self.grid)
         self.grid.rebuild(self.enemies)
 
-        # 自動攻擊：開火 → 火球飛行 → 判定命中（都只查附近的格子）
-        self.projectiles += self.weapon.update(dt, self.player.pos, self.enemies, self.grid)
+        # 武器一：燼火彈（自動射最近的敵人）
+        shots = self.weapon.update(dt, self.player.pos, self.enemies, self.grid)
+        if shots:
+            self.projectiles += shots
+            self.sound("shoot")
         for proj in self.projectiles:
             proj.update(dt)
-        self.kills += resolve_hits(self.projectiles, self.enemies, self.grid)
+        alive_before = sum(p.alive for p in self.projectiles)
+        resolve_hits(self.projectiles, self.enemies, self.grid)
+        hits = alive_before - sum(p.alive for p in self.projectiles)
+        # 武器二：守燈螢（繞身灼燒）
+        hits += self.orbit.update(dt, self.player.pos, self.grid)
+        if hits:
+            self.sound("hit")
 
-        # 死掉的敵人留下寶石
+        # 結算死掉的敵人：計分、掉寶石（不管被哪種武器打死都走這裡）
         for enemy in self.enemies:
             if not enemy.alive:
-                self.gems.append(Gem(enemy.pos))
+                self.kills += 1
+                self.kill_score += enemy.kind.score
+                self.gems.append(Gem(enemy.pos, value=enemy.kind.xp))
+                self.sound("kill")
+
+        # 敵人碰到玩家：扣血（無敵時間內不重複扣）
+        self.check_contact_damage()
 
         # 寶石：吸過來 → 撿起 → 加經驗
         gained_xp = 0
         for gem in self.gems:
             gained_xp += gem.update(dt, self.player.pos, self.pickup_range, self.player.radius)
         if gained_xp:
-            self.pending_levelups += self.exp.add(gained_xp)
-            self.open_next_choice()
+            self.sound("pickup")
+            levels = self.exp.add(gained_xp)
+            if levels:
+                self.pending_levelups += levels
+                self.sound("levelup")
+                self.open_next_choice()
 
         # 用 list comprehension 重建 list，比在迴圈中邊跑邊刪安全
         self.enemies = [e for e in self.enemies if e.alive]
         self.projectiles = [p for p in self.projectiles if p.alive]
         self.gems = [g for g in self.gems if not g.collected]
+
+        if not self.player.alive:
+            self.end_game()
+
+    def check_contact_damage(self) -> None:
+        p = self.player
+        worst = 0
+        for enemy in self.grid.query_radius(p.pos, p.radius + MAX_ENEMY_RADIUS):
+            reach = p.radius + enemy.radius
+            if enemy.alive and p.pos.distance_squared_to(enemy.pos) < reach * reach:
+                worst = max(worst, enemy.damage)   # 被好幾隻同時碰到：只算傷害最高的那一下
+        if worst and p.take_damage(worst):
+            self.sound("hurt")
+
+    def end_game(self) -> None:
+        self.game_over = True
+        self.choices = []
+        self.pending_levelups = 0
+        if self.score > self.best_score:
+            self.best_score = self.score
+            self.new_record = True
+            save_best(self.save_path, self.score)
+        self.sound("gameover")
 
     # ---- 3. 繪製 ----
     def draw_ground(self) -> None:
@@ -151,57 +234,6 @@ class Game:
             color = settings.COLOR_GRID_ORIGIN if wy == 0 else settings.COLOR_GRID
             pygame.draw.line(self.screen, color, (0, sy), (w, sy))
 
-    def draw_hud(self) -> None:
-        w = self.screen.get_width()
-        # 經驗條：最上面一整條
-        bar = pygame.Rect(0, 0, w, 8)
-        pygame.draw.rect(self.screen, settings.COLOR_XP_BAR_BG, bar)
-        pygame.draw.rect(self.screen, settings.COLOR_XP_BAR,
-                         (0, 0, round(w * self.exp.progress), 8))
-        f = self.fonts
-        info = (f"{f.pick('等級', 'Lv')} {self.exp.level}   "
-                f"XP {self.exp.xp}/{self.exp.needed}   "
-                f"{f.pick('擊殺', 'kills')} {self.kills}   "
-                f"{f.pick('敵人', 'enemies')} {len(self.enemies)}   "
-                f"FPS {self.clock.get_fps():3.0f}")
-        self.screen.blit(f.small.render(info, True, settings.COLOR_TEXT), (10, 14))
-
-    def card_rects(self) -> list:
-        w, h = self.screen.get_size()
-        card_w, card_h, gap = 220, 200, 24
-        total = len(self.choices) * card_w + (len(self.choices) - 1) * gap
-        left = (w - total) // 2
-        top = h // 2 - card_h // 2 + 30
-        return [pygame.Rect(left + i * (card_w + gap), top, card_w, card_h)
-                for i in range(len(self.choices))]
-
-    def draw_level_up(self) -> None:
-        f = self.fonts
-        overlay = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
-        overlay.fill(settings.COLOR_OVERLAY)
-        self.screen.blit(overlay, (0, 0))
-
-        title = f.title.render(f.pick("燈火更旺了！選一項強化", "Level up! Pick one"),
-                               True, settings.COLOR_LANTERN)
-        cx = self.screen.get_width() // 2
-        first = self.card_rects()[0]
-        self.screen.blit(title, title.get_rect(midbottom=(cx, first.top - 24)))
-
-        for i, (rect, up) in enumerate(zip(self.card_rects(), self.choices)):
-            pygame.draw.rect(self.screen, settings.COLOR_CARD, rect, border_radius=12)
-            pygame.draw.rect(self.screen, settings.COLOR_CARD_BORDER, rect, 2, border_radius=12)
-            owned = self.upgrade_levels.get(up.key, 0)
-            lines = [
-                (f.body, f"[{i + 1}] {f.pick(up.name_zh, up.name_en)}", settings.COLOR_LANTERN),
-                (f.small, f.pick(up.desc_zh, up.desc_en), settings.COLOR_TEXT),
-                (f.small, f"Lv {owned} → {owned + 1} / {up.max_level}", settings.COLOR_GEM),
-            ]
-            y = rect.top + 28
-            for font, text, color in lines:
-                surf = font.render(text, True, color)
-                self.screen.blit(surf, surf.get_rect(midtop=(rect.centerx, y)))
-                y += surf.get_height() + 22
-
     def draw(self) -> None:
         self.screen.fill(settings.COLOR_BG)
         self.draw_ground()
@@ -210,16 +242,23 @@ class Game:
         for enemy in self.enemies:
             enemy.draw(self.screen, self.camera, self.player.pos)
         self.player.draw(self.screen, self.camera)
+        self.player.draw_health_bar(self.screen, self.camera)
+        self.orbit.draw(self.screen, self.camera, self.player.pos)
         for proj in self.projectiles:
             proj.draw(self.screen, self.camera)
-        self.draw_hud()
-        if self.choosing:
-            self.draw_level_up()
+        ui.draw_hud(self)
+        if self.game_over:
+            ui.draw_game_over(self)
+        elif self.choosing:
+            ui.draw_level_up(self)
 
     def step(self, dt: float, keys) -> None:
         """跑一幀（測試也會直接呼叫這個）。"""
         self.update(min(dt, settings.MAX_DT), keys)
         self.draw()
+        for name in self._sounds:
+            self.audio.play(name)
+        self._sounds.clear()
 
     def run(self) -> None:
         while self.running:

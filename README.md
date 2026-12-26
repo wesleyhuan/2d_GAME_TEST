@@ -1,16 +1,33 @@
 # 燼燈守夜 Emberwatch
 
 原創的倖存者類動作遊戲（Python + pygame-ce），一步一步從零開始做。
+你是提燈守夜人「露米」，在黑暗中被灰燼影包圍，能撐多久？
 
 ## 執行
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python main.py          # WASD / 方向鍵移動，升級時按 1/2/3 或滑鼠點卡片，Esc 離開
-python -m pytest -v     # 跑測試
+python main.py              # 開始遊戲
+python -m pytest -v         # 跑測試
 python tools/benchmark.py   # 比較「逐一比對」和「空間分格」的速度
 ```
+
+## 操作
+| 按鍵 | 功能 |
+|---|---|
+| WASD / 方向鍵 | 移動（攻擊是自動的） |
+| 1 / 2 / 3 或滑鼠點卡片 | 升級時選強化 |
+| M | 靜音 / 取消靜音 |
+| R 或 Enter | 遊戲結束後再玩一次 |
+| Esc | 離開 |
+
+## 遊戲內容
+- **敵人**：灰燼影（一般）、疾影（30 秒後出現，又快又脆）、岩殼（60 秒後出現，又大又硬，掉大寶石）。時間越久，敵人越硬。
+- **武器**：燼火彈（開局就有，自動射最近的敵人）、守燈螢（升級取得，繞著身邊灼燒敵人）。
+- **強化**：疾火、熾芯、分燼、遠焰、輕靴、引燼、守燈螢、暖燈。
+- **分數** = 打倒敵人的分數 + 存活秒數。最高分存在 `highscore.json`。
+- **音效**全部用程式即時合成，不需要任何音效檔。
 
 ## 進度
 - [x] 1. WASD 移動與跟隨鏡頭
@@ -18,3 +35,5 @@ python tools/benchmark.py   # 比較「逐一比對」和「空間分格」的�
 - [x] 3. 自動攻擊最近的敵人
 - [x] 4. 經驗寶石與升級三選一
 - [x] 5. 空間分格碰撞優化
+- [x] 擴充：受傷與遊戲結束、計時與分數、新敵人、第二武器、音效
+- [ ] 換成自己畫的角色圖片
