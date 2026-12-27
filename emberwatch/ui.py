@@ -36,7 +36,7 @@ def draw_hud(game) -> None:
     timer = f.body.render(format_time(game.elapsed), True, settings.COLOR_LANTERN)
     screen.blit(timer, timer.get_rect(midtop=(w // 2, 12)))
 
-    right = f"FPS {game.clock.get_fps():3.0f}"
+    right = f"{f.pick('P 暫停', 'P pause')}   FPS {game.clock.get_fps():3.0f}"
     if game.audio.available:
         right = f"{f.pick('M 靜音', 'M mute') if not game.audio.muted else f.pick('M 已靜音', 'M muted')}   " + right
     surf = f.small.render(right, True, settings.COLOR_TEXT)
@@ -108,3 +108,29 @@ def draw_game_over(game) -> None:
                                  "Press R or Enter to play again    Esc to quit"),
                           True, settings.COLOR_TEXT)
     screen.blit(hint, hint.get_rect(center=(cx, y + 24)))
+
+
+def draw_hurt_flash(game) -> None:
+    """受傷後畫面四邊閃紅光，隨無敵時間結束淡掉。"""
+    p = game.player
+    if p.invuln <= 0 or game.game_over:
+        return
+    strength = p.invuln / settings.PLAYER_INVULN_TIME          # 1 → 0
+    alpha = round(settings.HURT_FLASH_ALPHA * strength)
+    w, h = game.screen.get_size()
+    edge = pygame.Surface((w, h), pygame.SRCALPHA)
+    for i in range(6):                                          # 6 層，越往內越淡
+        a = alpha * (6 - i) // 6
+        pygame.draw.rect(edge, (*settings.COLOR_HURT, a), (i * 6, i * 6, w - i * 12, h - i * 12), 6)
+    game.screen.blit(edge, (0, 0))
+
+
+def draw_pause(game) -> None:
+    screen, f = game.screen, game.fonts
+    _overlay(screen)
+    cx, cy = screen.get_width() // 2, screen.get_height() // 2
+    title = f.title.render(f.pick("暫停", "Paused"), True, settings.COLOR_LANTERN)
+    screen.blit(title, title.get_rect(center=(cx, cy - 20)))
+    hint = f.small.render(f.pick("按 P 繼續　　Esc 離開", "Press P to resume    Esc to quit"),
+                          True, settings.COLOR_TEXT)
+    screen.blit(hint, hint.get_rect(center=(cx, cy + 30)))

@@ -18,6 +18,7 @@ from .fonts import Fonts
 from .gems import Gem
 from .highscore import load_best, save_best
 from .orbit import OrbitWeapon
+from .particles import ParticleSystem
 from .player import Player
 from .progression import Experience
 from .separation import separate
@@ -29,6 +30,7 @@ from .weapon import BoltWeapon, resolve_hits
 CHOICE_KEYS = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
                pygame.K_KP1: 0, pygame.K_KP2: 1, pygame.K_KP3: 2}
 RESTART_KEYS = (pygame.K_r, pygame.K_RETURN, pygame.K_KP_ENTER)
+PAUSE_KEYS = (pygame.K_p, pygame.K_PAUSE)
 
 
 class Game:
@@ -62,6 +64,7 @@ class Game:
         self.weapon = BoltWeapon()
         self.orbit = OrbitWeapon()
         self.projectiles = []
+        self.particles = ParticleSystem()
 
         self.gems = []
         self.pickup_range = settings.PICKUP_RANGE
@@ -75,6 +78,7 @@ class Game:
         self.kill_score = 0           # 打倒敵人得到的分數
         self.game_over = False
         self.new_record = False
+        self.user_paused = False      # 玩家按 P 暫停
         self._sounds = set()          # 這一幀要播的音效（同一種一幀只播一次）
 
     # ---- 分數 ----
@@ -88,7 +92,12 @@ class Game:
 
     @property
     def paused(self) -> bool:
-        return self.choosing or self.game_over
+        return self.choosing or self.game_over or self.user_paused
+
+    def toggle_pause(self) -> None:
+        # 選升級或遊戲結束時本來就停著，按 P 不做事
+        if not (self.choosing or self.game_over):
+            self.user_paused = not self.user_paused
 
     # ---- 1. 輸入 ----
     def handle_events(self) -> None:
@@ -100,10 +109,16 @@ class Game:
                     self.running = False
                 elif event.key == pygame.K_m:
                     self.audio.toggle_mute()
+                elif event.key in PAUSE_KEYS:
+                    self.toggle_pause()
                 elif self.game_over and event.key in RESTART_KEYS:
                     self.reset()
                 elif self.choosing and event.key in CHOICE_KEYS:
                     self.choose(CHOICE_KEYS[event.key])
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                # 切到別的視窗時自動暫停，回來不會發現自己已經被圍死
+                if not (self.choosing or self.game_over):
+                    self.user_paused = True
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.choosing:
                 for i, rect in enumerate(self.card_rects()):
                     if rect.collidepoint(event.pos):
@@ -173,6 +188,8 @@ class Game:
                 self.kills += 1
                 self.kill_score += enemy.kind.score
                 self.gems.append(Gem(enemy.pos, value=enemy.kind.xp))
+                self.particles.burst(enemy.pos, enemy.kind.color,
+                                     count=settings.KILL_PARTICLES * (2 if enemy.radius >= 16 else 1))
                 self.sound("kill")
 
         # 敵人碰到玩家：扣血（無敵時間內不重複扣）
@@ -189,6 +206,8 @@ class Game:
                 self.pending_levelups += levels
                 self.sound("levelup")
                 self.open_next_choice()
+
+        self.particles.update(dt)
 
         # 用 list comprehension 重建 list，比在迴圈中邊跑邊刪安全
         self.enemies = [e for e in self.enemies if e.alive]
@@ -248,11 +267,15 @@ class Game:
         self.orbit.draw(self.screen, self.camera, self.player.pos)
         for proj in self.projectiles:
             proj.draw(self.screen, self.camera)
+        self.particles.draw(self.screen, self.camera)
+        ui.draw_hurt_flash(self)
         ui.draw_hud(self)
         if self.game_over:
             ui.draw_game_over(self)
         elif self.choosing:
             ui.draw_level_up(self)
+        elif self.user_paused:
+            ui.draw_pause(self)
 
     def step(self, dt: float, keys) -> None:
         """跑一幀（測試也會直接呼叫這個）。"""

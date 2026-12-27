@@ -107,3 +107,8 @@ MASTER_VOLUME = 0.35
 # 防止「一直往同一個方向逃」：玩家在移動時，有這個機率把新敵人生在前進方向的扇形裡
 SPAWN_AHEAD_CHANCE = 0.5
 SPAWN_AHEAD_SPREAD = 50.0   # 扇形的半角（度）：前進方向左右各 50°
+
+# 特效
+MAX_PARTICLES = 500        # 同時存在的碎片上限：一次打死一大群時才不會拖慢遊戲
+KILL_PARTICLES = 8         # 打倒一隻敵人噴出幾片
+HURT_FLASH_ALPHA = 110     # 受傷時畫面邊緣紅光的最大不透明度（0~255）
