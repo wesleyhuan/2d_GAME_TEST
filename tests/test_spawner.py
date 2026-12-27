@@ -64,3 +64,39 @@ def test_respects_max_enemies():
     for _ in range(100):
         sp.update(0.1, pygame.Vector2(0, 0), enemies)
     assert len(enemies) == 5
+
+
+def _angle_between(a, b) -> float:
+    """兩個方向的夾角，0 ~ 180 度。"""
+    angle = pygame.Vector2(a).angle_to(b)        # 可能是 -360 ~ 360
+    return abs((angle + 180) % 360 - 180)
+
+
+def test_spawn_ahead_puts_enemies_in_front_of_movement():
+    rng = random.Random(4)
+    center = pygame.Vector2(0, 0)
+    ahead = pygame.Vector2(0, -1)                      # 往上走（螢幕 y 往下為正）
+    in_front = 0
+    n = 4000
+    for _ in range(n):
+        pos = random_offscreen_position(center, SCREEN, 20, rng, ahead=ahead,
+                                        ahead_chance=0.5, ahead_spread=50)
+        assert not is_on_screen(pos, center, SCREEN)   # 一樣要在畫面外
+        if _angle_between(ahead, pos - center) <= 50:   # 和前進方向夾角 50° 以內
+            in_front += 1
+    # 一半刻意生在前方，另一半隨機（其中 100/360 也會落在前方）
+    expected = 0.5 + 0.5 * 100 / 360
+    assert in_front / n == pytest.approx(expected, abs=0.03)
+
+
+def test_standing_still_spawns_uniformly():
+    rng = random.Random(5)
+    center = pygame.Vector2(0, 0)
+    top = 0
+    n = 4000
+    for _ in range(n):
+        pos = random_offscreen_position(center, SCREEN, 20, rng, ahead=pygame.Vector2(0, 0),
+                                        ahead_chance=1.0, ahead_spread=50)
+        if pos.y < 0:
+            top += 1
+    assert top / n == pytest.approx(0.5, abs=0.03)      # 沒在動：上下各半

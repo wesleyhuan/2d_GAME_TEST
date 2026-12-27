@@ -27,13 +27,13 @@ class EnemyType:
 ASHLING = EnemyType(
     "ashling", "灰燼影", "Ashling",
     hp=settings.ENEMY_HP, speed=settings.ENEMY_SPEED, radius=settings.ENEMY_RADIUS,
-    damage=10, xp=1, score=10, color=settings.COLOR_ENEMY,
+    damage=8, xp=1, score=10, color=settings.COLOR_ENEMY,
     unlock_time=0, weight=10)
 
-# 疾影：又小又快又脆，成群衝過來，逼玩家一直移動
+# 疾影：又小又快又脆，速度接近玩家（220），光靠逃跑甩不掉
 FLITTER = EnemyType(
     "flitter", "疾影", "Flitter",
-    hp=1, speed=165.0, radius=9,
+    hp=1, speed=195.0, radius=9,
     damage=6, xp=1, score=15, color=(150, 70, 90),
     unlock_time=30, weight=6)
 

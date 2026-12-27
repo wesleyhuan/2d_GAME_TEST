@@ -25,8 +25,17 @@ def spawn_radius(screen_size, margin: float) -> float:
 
 
 def random_offscreen_position(view_center, screen_size, margin: float,
-                              rng: random.Random) -> pygame.Vector2:
-    angle = rng.uniform(0, math.tau)  # tau = 2π，一整圈
+                              rng: random.Random, ahead=None,
+                              ahead_chance: float = 0.0,
+                              ahead_spread: float = 0.0) -> pygame.Vector2:
+    """ahead：玩家前進的方向（長度不拘）。給了的話，有 ahead_chance 的機率
+    把敵人生在「前進方向 ± ahead_spread 度」的扇形裡，堵住逃跑路線。"""
+    if ahead is not None and pygame.Vector2(ahead).length_squared() > 0 \
+            and rng.random() < ahead_chance:
+        base = math.atan2(ahead[1], ahead[0])
+        angle = base + math.radians(rng.uniform(-ahead_spread, ahead_spread))
+    else:
+        angle = rng.uniform(0, math.tau)  # tau = 2π，一整圈
     r = spawn_radius(screen_size, margin)
     return pygame.Vector2(view_center) + pygame.Vector2(math.cos(angle), math.sin(angle)) * r
 
@@ -67,7 +76,7 @@ class Spawner:
         """每過 HP_SCALE_SECONDS 秒，新敵人的血量多 100%（線性成長）。"""
         return 1.0 + self.elapsed / settings.HP_SCALE_SECONDS
 
-    def update(self, dt: float, view_center, enemies: list) -> list:
+    def update(self, dt: float, view_center, enemies: list, ahead=None) -> list:
         """更新計時；需要時把新敵人加進 enemies，並回傳這一幀新生的敵人。"""
         self.elapsed += dt
         self.timer += dt
@@ -77,7 +86,9 @@ class Spawner:
             self.timer -= interval
             if len(enemies) >= self.max_enemies:
                 continue  # 已達上限：這次不生，但時間照樣扣掉
-            pos = random_offscreen_position(view_center, self.screen_size, self.margin, self.rng)
+            pos = random_offscreen_position(view_center, self.screen_size, self.margin, self.rng,
+                                            ahead, settings.SPAWN_AHEAD_CHANCE,
+                                            settings.SPAWN_AHEAD_SPREAD)
             enemy = Enemy(pos.x, pos.y, kind=self.choose_type(), hp_scale=self.hp_scale())
             enemies.append(enemy)
             spawned.append(enemy)

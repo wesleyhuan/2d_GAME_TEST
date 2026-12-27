@@ -138,10 +138,12 @@ class Game:
             return                            # 選升級或遊戲結束時，整個世界暫停
         self.elapsed += dt
 
-        self.player.update(dt, move_direction(keys))
+        direction = move_direction(keys)
+        self.player.update(dt, direction)
         self.camera.update(dt, self.player.pos)
-        # 以「鏡頭看到的中心」為準生成，才能保證生在畫面外
-        self.spawner.update(dt, self.camera.view_center, self.enemies)
+        # 以「鏡頭看到的中心」為準生成，才能保證生在畫面外；
+        # 傳入前進方向，讓一部分敵人從前方堵過來
+        self.spawner.update(dt, self.camera.view_center, self.enemies, ahead=direction)
         for enemy in self.enemies:
             enemy.update(dt, self.player.pos)
 
